@@ -1,3 +1,15 @@
+// Safe Fetch handling
+export const safeFetch = async <T>(url: string): Promise<T | null> => {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch (err) {
+    console.warn(`Fetch error for ${url}:`, err);
+    return null;
+  }
+};
+
 // Determine status levels for metrics
 export const getCpuStatus = (load: number) => {
   if (load >= 90) return 'critical';

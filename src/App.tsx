@@ -15,6 +15,7 @@ import {
   Server,
 } from 'lucide-react';
 import {
+  safeFetch,
   getCpuStatus,
   getMemStatus,
   getDiskStatus,
@@ -32,37 +33,21 @@ const App: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 輔助函式：安全的 Fetch 處理
-  async function safeFetch<T>(url: string): Promise<T | null> {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      return (await res.json()) as T;
-    } catch (err) {
-      // 捕獲網路中斷、解析失敗等例外
-      console.warn(`Fetch error for ${url}:`, err);
-      return null;
-    }
-  }
-
   // Fetch current metrics and history
 
   const fetchData = async (showRefreshIndicator = false) => {
     if (showRefreshIndicator) setIsRefreshing(true);
 
-    // 1. 併發請求（ safeFetch 內部會處理錯誤，回傳 null 而非 throw error）
     const [metricsData, historyData, scenarioData] = await Promise.all([
       safeFetch<SystemMetrics>(`${API_BASE_URL}/metrics`),
       safeFetch<SystemMetrics[]>(`${API_BASE_URL}/history`),
       safeFetch<{ scenario: string }>(`${API_BASE_URL}/scenario`),
     ]);
 
-    // 2. 成功的獨立更新 state，失敗的保留舊資料或作適當處理
     if (metricsData) setMetrics(metricsData);
     if (historyData) setHistory(historyData);
     if (scenarioData) setScenario(scenarioData.scenario);
 
-    // 3. 全局錯誤判斷（三個都抓不到資料時才認定伺服器斷線）
     const isAllFailed = !metricsData && !historyData && !scenarioData;
 
     if (isAllFailed) {
@@ -100,7 +85,6 @@ const App: React.FC = () => {
       const data = await res.json();
       setScenario(data.scenario);
     } catch (err) {
-      // 判斷 err 是否為標準 Error 物件，如果是就取 err.message，否則給予預設訊息
       const errorMessage =
         err instanceof Error ? err.message : 'An error occurred';
       alert('Error updating scenario: ' + errorMessage);
@@ -144,7 +128,9 @@ const App: React.FC = () => {
                 <span className="pulse-dot"></span> LIVE
               </span>
             </div>
-            <p className="subtitle">Real-time Node.js + React System Dashboard</p>
+            <p className="subtitle">
+              Real-time Node.js + React System Dashboard
+            </p>
           </div>
         </div>
         <div className="header-actions">
@@ -172,10 +158,7 @@ const App: React.FC = () => {
       {!error && activeAlerts.length > 0 && (
         <div className="alerts-container">
           {activeAlerts.map((alertText, idx) => (
-            <div
-              key={idx}
-              className="alert-banner alert-critical"
-            >
+            <div key={idx} className="alert-banner alert-critical">
               <AlertTriangle size={18} />
               <span>{alertText}</span>
             </div>
