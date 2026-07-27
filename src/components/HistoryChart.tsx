@@ -38,14 +38,14 @@ const HistoryChart: React.FC<HistoryChartProps> = ({ history }) => {
   const getGradientColors = () => {
     switch (activeTab) {
       case 'cpu':
-        return { stroke: '#c084fc', fill: 'url(#cpuGrad)' };
+        return { stroke: '#ff6b00', fill: 'url(#cpuGrad)' };
       case 'memory':
-        return { stroke: '#3b82f6', fill: 'url(#memGrad)' };
+        return { stroke: '#f59e0b', fill: 'url(#memGrad)' };
       case 'network':
         return {
           downloadStroke: '#10b981',
           downloadFill: 'url(#rxGrad)',
-          uploadStroke: '#06b6d4',
+          uploadStroke: '#ff8c00',
           uploadFill: 'url(#txGrad)'
         };
     }
@@ -87,28 +87,28 @@ const HistoryChart: React.FC<HistoryChartProps> = ({ history }) => {
           <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
               <linearGradient id="cpuGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#c084fc" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#c084fc" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#f97316" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="#f97316" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="memGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="rxGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="txGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#ff8c00" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="#ff8c00" stopOpacity={0.02} />
               </linearGradient>
             </defs>
             
-            <CartesianGrid strokeDasharray="3 3" stroke="#2e303a" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
             
             <XAxis
               dataKey="timestamp"
-              stroke="#6b7280"
+              stroke="#94a3b8"
               tickLine={false}
               axisLine={false}
               tickMargin={10}
@@ -116,7 +116,7 @@ const HistoryChart: React.FC<HistoryChartProps> = ({ history }) => {
             />
             
             <YAxis
-              stroke="#6b7280"
+              stroke="#94a3b8"
               tickLine={false}
               axisLine={false}
               tickMargin={10}
@@ -127,11 +127,13 @@ const HistoryChart: React.FC<HistoryChartProps> = ({ history }) => {
             
             <Tooltip
               contentStyle={{
-                backgroundColor: '#1e293b',
-                borderColor: '#475569',
+                backgroundColor: '#ffffff',
+                borderColor: '#e2e8f0',
                 borderRadius: '8px',
-                color: '#f3f4f6',
-                fontFamily: 'system-ui, sans-serif'
+                color: '#0f172a',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                fontFamily: 'system-ui, sans-serif',
+                fontSize: '13px'
               }}
               formatter={(value: any) => {
                 if (activeTab === 'network') {

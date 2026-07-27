@@ -136,10 +136,15 @@ const App: React.FC = () => {
       {/* Header Banner */}
       <header className="dashboard-header">
         <div className="header-brand">
-          <Server className="brand-logo animate-pulse" size={28} />
+          <Server className="brand-logo" size={24} />
           <div>
-            <h1>PulseMonitor</h1>
-            <p className="subtitle">Real-time Node.js + React Dashboard</p>
+            <div className="brand-title-row">
+              <h1>PulseMonitor</h1>
+              <span className="live-status-pill">
+                <span className="pulse-dot"></span> LIVE
+              </span>
+            </div>
+            <p className="subtitle">Real-time Node.js + React System Dashboard</p>
           </div>
         </div>
         <div className="header-actions">
@@ -149,8 +154,8 @@ const App: React.FC = () => {
             className={`refresh-btn ${isRefreshing ? 'spinning' : ''}`}
             title="Force refresh metrics"
           >
-            <RefreshCw size={16} />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refreshed'}</span>
+            <RefreshCw size={15} />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </header>
@@ -169,7 +174,7 @@ const App: React.FC = () => {
           {activeAlerts.map((alertText, idx) => (
             <div
               key={idx}
-              className="alert-banner alert-critical animate-shake"
+              className="alert-banner alert-critical"
             >
               <AlertTriangle size={18} />
               <span>{alertText}</span>
@@ -177,15 +182,6 @@ const App: React.FC = () => {
           ))}
         </div>
       )}
-
-      {/* Scenarios Controller */}
-      <section className="section-block">
-        <ScenarioSelector
-          currentScenario={scenario}
-          onScenarioChange={handleScenarioChange}
-          isLoading={isLoadingScenario}
-        />
-      </section>
 
       {metrics && (
         <>
@@ -237,10 +233,15 @@ const App: React.FC = () => {
             />
           </section>
 
-          {/* Charts & Process Details Split Layout */}
+          {/* Main Flat Dashboard Split Layout */}
           <section className="dashboard-split">
             <div className="split-left">
               <HistoryChart history={history} />
+              <ScenarioSelector
+                currentScenario={scenario}
+                onScenarioChange={handleScenarioChange}
+                isLoading={isLoadingScenario}
+              />
             </div>
 
             <div className="split-right">
