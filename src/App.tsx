@@ -12,8 +12,15 @@ import {
   Network,
   RefreshCw,
   AlertTriangle,
-  Server
+  Server,
 } from 'lucide-react';
+import {
+  getCpuStatus,
+  getMemStatus,
+  getDiskStatus,
+  bytesToGb,
+  formatNetworkSpeed,
+} from './utils';
 
 const API_BASE_URL = 'http://localhost:5000/api';
 
@@ -25,34 +32,48 @@ const App: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 輔助函式：安全的 Fetch 處理
+  async function safeFetch<T>(url: string): Promise<T | null> {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      return (await res.json()) as T;
+    } catch (err) {
+      // 捕獲網路中斷、解析失敗等例外
+      console.warn(`Fetch error for ${url}:`, err);
+      return null;
+    }
+  }
+
   // Fetch current metrics and history
+
   const fetchData = async (showRefreshIndicator = false) => {
     if (showRefreshIndicator) setIsRefreshing(true);
-    try {
-      const [metricsRes, historyRes, scenarioRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/metrics`),
-        fetch(`${API_BASE_URL}/history`),
-        fetch(`${API_BASE_URL}/scenario`)
-      ]);
 
-      if (!metricsRes.ok || !historyRes.ok || !scenarioRes.ok) {
-        throw new Error('Failed to retrieve system monitoring metrics.');
-      }
+    // 1. 併發請求（ safeFetch 內部會處理錯誤，回傳 null 而非 throw error）
+    const [metricsData, historyData, scenarioData] = await Promise.all([
+      safeFetch<SystemMetrics>(`${API_BASE_URL}/metrics`),
+      safeFetch<SystemMetrics[]>(`${API_BASE_URL}/history`),
+      safeFetch<{ scenario: string }>(`${API_BASE_URL}/scenario`),
+    ]);
 
-      const metricsData = await metricsRes.json();
-      const historyData = await historyRes.json();
-      const scenarioData = await scenarioRes.json();
+    // 2. 成功的獨立更新 state，失敗的保留舊資料或作適當處理
+    if (metricsData) setMetrics(metricsData);
+    if (historyData) setHistory(historyData);
+    if (scenarioData) setScenario(scenarioData.scenario);
 
-      setMetrics(metricsData);
-      setHistory(historyData);
-      setScenario(scenarioData.scenario);
+    // 3. 全局錯誤判斷（三個都抓不到資料時才認定伺服器斷線）
+    const isAllFailed = !metricsData && !historyData && !scenarioData;
+
+    if (isAllFailed) {
+      setError(
+        'Could not connect to the backend server. Please verify node server.js is running.',
+      );
+    } else {
       setError(null);
-    } catch (err: any) {
-      console.error(err);
-      setError('Could not connect to the backend server. Please verify node server.js is running.');
-    } finally {
-      setIsRefreshing(false);
     }
+
+    setIsRefreshing(false);
   };
 
   // Poll data every 2 seconds
@@ -62,7 +83,7 @@ const App: React.FC = () => {
       fetchData();
     }, 2000);
     return () => clearInterval(interval);
-  }, []);
+  }, [scenario]);
 
   // Handle manual scenario change
   const handleScenarioChange = async (newScenario: string) => {
@@ -71,52 +92,21 @@ const App: React.FC = () => {
       const res = await fetch(`${API_BASE_URL}/scenario`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scenario: newScenario })
+        body: JSON.stringify({ scenario: newScenario }),
       });
 
       if (!res.ok) throw new Error('Failed to change scenario');
 
       const data = await res.json();
       setScenario(data.scenario);
-      // Immediately reload data to avoid UI lag/flicker
-      await fetchData();
-    } catch (err: any) {
-      alert('Error updating scenario: ' + err.message);
+    } catch (err) {
+      // 判斷 err 是否為標準 Error 物件，如果是就取 err.message，否則給予預設訊息
+      const errorMessage =
+        err instanceof Error ? err.message : 'An error occurred';
+      alert('Error updating scenario: ' + errorMessage);
     } finally {
       setIsLoadingScenario(false);
     }
-  };
-
-  // Determine status levels for metrics
-  const getCpuStatus = (load: number) => {
-    if (load >= 90) return 'critical';
-    if (load >= 70) return 'warning';
-    return 'normal';
-  };
-
-  const getMemStatus = (percentage: number) => {
-    if (percentage >= 85) return 'critical';
-    if (percentage >= 70) return 'warning';
-    return 'normal';
-  };
-
-  const getDiskStatus = (percentage: number) => {
-    if (percentage >= 90) return 'critical';
-    if (percentage >= 75) return 'warning';
-    return 'normal';
-  };
-
-  // Format Helper: Bytes to GB
-  const bytesToGb = (bytes: number) => {
-    return (bytes / (1024 * 1024 * 1024)).toFixed(1);
-  };
-
-  // Format Helper: Network Bytes to Speed String
-  const formatNetworkSpeed = (bytesPerSec: number) => {
-    if (bytesPerSec >= 1024 * 1024) {
-      return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
-    }
-    return `${(bytesPerSec / 1024).toFixed(0)} KB/s`;
   };
 
   // Alerts logic
@@ -129,11 +119,15 @@ const App: React.FC = () => {
     }
 
     if (getMemStatus(metrics.memory.percentage) === 'critical') {
-      activeAlerts.push(`System memory utilization is critical: ${metrics.memory.percentage}%`);
+      activeAlerts.push(
+        `System memory utilization is critical: ${metrics.memory.percentage}%`,
+      );
     }
 
     if (getDiskStatus(metrics.disk.percentage) === 'critical') {
-      activeAlerts.push(`Disk space warning! Free capacity is critically low: ${metrics.disk.percentage}% used`);
+      activeAlerts.push(
+        `Disk space warning! Free capacity is critically low: ${metrics.disk.percentage}% used`,
+      );
     }
   }
 
@@ -149,8 +143,8 @@ const App: React.FC = () => {
           </div>
         </div>
         <div className="header-actions">
-          <button 
-            onClick={() => fetchData(true)} 
+          <button
+            onClick={() => fetchData(true)}
             disabled={isRefreshing}
             className={`refresh-btn ${isRefreshing ? 'spinning' : ''}`}
             title="Force refresh metrics"
@@ -173,7 +167,10 @@ const App: React.FC = () => {
       {!error && activeAlerts.length > 0 && (
         <div className="alerts-container">
           {activeAlerts.map((alertText, idx) => (
-            <div key={idx} className="alert-banner alert-critical animate-shake">
+            <div
+              key={idx}
+              className="alert-banner alert-critical animate-shake"
+            >
               <AlertTriangle size={18} />
               <span>{alertText}</span>
             </div>
@@ -204,7 +201,7 @@ const App: React.FC = () => {
               status={getCpuStatus(metrics.cpu.load)}
               colorClass="purple"
             />
-            
+
             <MetricCard
               title="Memory Utilization"
               value={metrics.memory.percentage}
@@ -229,7 +226,9 @@ const App: React.FC = () => {
 
             <MetricCard
               title="Network Speed"
-              value={formatNetworkSpeed(metrics.network.rx_sec + metrics.network.tx_sec)}
+              value={formatNetworkSpeed(
+                metrics.network.rx_sec + metrics.network.tx_sec,
+              )}
               unit=""
               icon={Network}
               subValue={`Down: ${formatNetworkSpeed(metrics.network.rx_sec)} | Up: ${formatNetworkSpeed(metrics.network.tx_sec)}`}
@@ -243,7 +242,7 @@ const App: React.FC = () => {
             <div className="split-left">
               <HistoryChart history={history} />
             </div>
-            
+
             <div className="split-right">
               <ProcessList processes={metrics.processes} />
               <SystemInfo os={metrics.os} cpu={metrics.cpu} />
@@ -254,7 +253,10 @@ const App: React.FC = () => {
 
       {/* Footer */}
       <footer className="dashboard-footer">
-        <p>PulseMonitor Dashboard. Performance checked &lt; 2s load time. Powered by Vite + React + Node.js</p>
+        <p>
+          PulseMonitor Dashboard. Performance checked &lt; 2s load time. Powered
+          by Vite + React + Node.js
+        </p>
       </footer>
     </div>
   );
